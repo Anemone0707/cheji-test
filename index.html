@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f6fb">
+<meta name="cheji-probe" content="v1">
+<title>车迹 · 访问测试</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:36px 17px;background:#f2f6fb;color:#162742;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:440px;margin:auto}header,li{display:flex;align-items:center;gap:10px}header{font-weight:750;font-size:23px;margin:0 4px 24px}header span{font-size:14px;color:#536884;font-weight:500}
+section{padding:24px 19px;background:white;border-radius:22px;box-shadow:0 5px 25px #1b517509}h1{font-size:24px;line-height:1.35;margin:0 0 7px}p{font-size:14px;color:#536884;margin:0;overflow-wrap:anywhere}ol{padding:0;margin:18px 0}li{justify-content:space-between;border-top:1px solid #e8eff8;padding:13px 0}strong{color:#1160cc}button{border:0;background:#1164ea;color:white;font:inherit;font-weight:600;width:100%;border-radius:14px;padding:14px}button:disabled{opacity:.6}footer{padding:16px 7px;color:#5e6f86;font-size:13px}#host{font-size:12px;overflow-wrap:anywhere;margin-bottom:6px;color:#267152}
+</style>
+<main>
+<header><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#1466ee"/><path d="M5 24Q9 17 16 15T24 6M13 26Q14 21 20 18T27 11" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="9" cy="10" r="3" fill="white"/></svg>车迹 <span>访问测试</span></header>
+<section>
+<div id="host"></div>
+<h1 id="status" aria-live="polite">页面已打开</h1>
+<p id="help">测试会向当前网址发送三次请求，每次最多等 10 秒。请保持屏幕点亮，完成后截图留存。</p>
+<ol><li>第一次<strong>待测</strong></li><li>第二次<strong>待测</strong></li><li>第三次<strong>待测</strong></li></ol>
+<button id="start">开始测试</button>
+</section>
+<footer>分别连接 Wi-Fi 和蜂窝网络测试。结果仅代表当前网址的小页面请求耗时，不含首次打开时可能发生的域名解析和建连等待。测试页不读写车辆数据。</footer>
+</main>
+<script>
+const b=document.querySelector('#start'),s=document.querySelector('#status'),h=document.querySelector('#help'),rows=[...document.querySelectorAll('strong')]
+document.querySelector('#host').textContent=location.host
+if(!/^https?:$/.test(location.protocol)){
+ s.textContent='请先发布到 GitHub Pages'
+ h.textContent='把 index.html 上传到公开仓库根目录，在 Settings → Pages 选择 Deploy from a branch，选 main 和 / (root)，保存后打开发布网址。'
+ b.disabled=true
+}
+async function testSite(){
+ b.disabled=true
+ b.textContent='测试中…'
+ rows.forEach(r=>r.textContent='等待中')
+ const results=[]
+ for(const [i,row] of rows.entries()){
+  s.textContent='正在测第 '+(i+1)+' 次'
+  row.textContent='请求中…'
+  const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),10000)
+  try{
+   const u=new URL(location.href)
+   u.search='?probe='+Date.now()+'-'+i
+   const t=performance.now()
+   const r=await fetch(u,{cache:'no-store',signal:ac.signal,credentials:'omit',mode:'same-origin'})
+   const html=await r.text()
+   const ms=Math.round(performance.now()-t)
+   if(!r.ok)row.textContent='HTTP '+r.status
+   else if(!html.includes('<meta name="cheji-probe" content="v1">'))row.textContent='内容不符'
+   else{results.push(ms);row.textContent=ms+' 毫秒'}
+  }catch(e){row.textContent=ac.signal.aborted?'超时':'连接失败'}
+  finally{clearTimeout(timer)}
+ }
+ s.textContent='成功 '+results.length+' / 3 次'
+ h.textContent=results.length===3?'中位耗时 '+results.sort((a,b)=>a-b)[1]+' 毫秒。截图后切换网络，再测一轮。':'请截图保留结果，换一个时段或网络再试。'
+ b.textContent='再测一轮';b.disabled=false
+}
+b.addEventListener('click',testSite)
+</script>
+</html>
